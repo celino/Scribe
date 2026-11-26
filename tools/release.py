@@ -21,6 +21,7 @@ tools/mod.json:
   remote      preferred git remote name (default: "github", else the first remote)
   host        "github" (gh CLI) or "gitea" (API; needs GITEA_TOKEN and the "gitea" block below)
   gitea       {"api": "https://host/api/v1", "repo": "owner/name"}  (only for host "gitea")
+  ci          false to skip waiting for CI before the tag (default: wait; on Gitea only if .gitea/workflows exists)
   replace     list of {"file", "regex"}: regex has two groups around the version, e.g. "(Mod-)\\d+\\.\\d+\\.\\d+(\\.zip)"
               the first match in the file is rewritten; no match is an error
 """
@@ -162,6 +163,31 @@ def wait_ci(sha):
     sys.exit("no CI run found for the release commit; check by hand, then tag")
 
 
+def wait_ci_gitea(sha, timeout=1200):
+    """Waits for the combined commit status of Gitea Actions to be success; fails on failure or error."""
+    import os
+    import urllib.request
+    g = CFG["gitea"]
+    token = os.environ.get("GITEA_TOKEN") or sys.exit("set GITEA_TOKEN")
+    url = f"{g['api']}/repos/{g['repo']}/commits/{sha}/status"
+    start, seen = time.time(), False
+    while time.time() - start < timeout:
+        req = urllib.request.Request(url, headers={"Authorization": f"token {token}"})
+        d = json.load(urllib.request.urlopen(req))
+        if d.get("total_count", 0):
+            seen = True
+            if d["state"] == "success":
+                print(f"CI ok ({d['total_count']} checks)")
+                return
+            if d["state"] in ("failure", "error"):
+                bad = [x["context"] for x in d["statuses"] if x["status"] in ("failure", "error")]
+                sys.exit(f"CI failed on {sha[:8]}: {', '.join(bad)}. Fix it, commit again as a new Release commit.")
+        elif time.time() - start > 90 and not seen:
+            sys.exit(f"no CI status for {sha[:8]} after 90 s (is the runner up?). Set \"ci\": false in mod.json to skip.")
+        time.sleep(10)
+    sys.exit(f"CI still running after {timeout // 60} min: check by hand, then tag")
+
+
 def gitea_release(tag, zipf, notes):
     import os
     import urllib.request
@@ -195,15 +221,21 @@ def publish(yes):
         import hashlib
         digest = hashlib.sha256(open(zipf, "rb").read()).hexdigest()
         open(zipf + ".sha256", "w").write(f"{digest}  {zipf.split('/')[-1]}\n")
-    print(f"git push {rem} {BRANCH}\nwait for CI\ngit tag -a {tag}\ngit push {rem} {tag}\n"
+    print(f"git push {rem} {BRANCH}\nwait for CI{' (skipped: ci=false)' if CFG.get('ci', True) is False else ''}\ngit tag -a {tag}\ngit push {rem} {tag}\n"
           f"create release {tag} ({CFG.get('host', 'github')}) with {zipf} and its .sha256, notes from CHANGELOG")
     if not yes:
         print("\n(plan only: add --yes to run it)")
         return
     notes = run(sys.executable, "tools/release-notes.py", version)
     run("git", "push", rem, BRANCH)
-    if CFG.get("host", "github") == "github":
-        wait_ci(run("git", "rev-parse", "HEAD"))
+    sha = run("git", "rev-parse", "HEAD")
+    if CFG.get("ci", True) is not False:
+        if CFG.get("host", "github") == "github":
+            wait_ci(sha)
+        elif glob.glob(".gitea/workflows/*.y*ml"):
+            wait_ci_gitea(sha)
+        else:
+            print("no .gitea/workflows: not waiting for CI")
     run("git", "tag", "-a", tag, "-m", f"{NAME} {version}")
     run("git", "push", rem, tag)
     if CFG.get("host", "github") == "github":
