@@ -9,10 +9,13 @@ Usage (from the repository root):
   python3 tools/release.py prepare <patch|minor|major|X.Y.Z>
       Edits the working tree for the release: .version, the CHANGELOG heading and every "replace" entry of mod.json,
       then runs tools/validate.py. Commits nothing. Needs a clean tree on the release branch, in sync with the remote.
+      The number must be higher than the current one. If anything fails, including validate.py, the edits are undone.
   python3 tools/release.py publish [--yes]
       After the release commit ("Release X.Y.Z") exists and dist/<Name>-X.Y.Z.zip was built from it (the .sha256 is written if missing): pushes the
       commit, waits for CI (GitHub), tags, pushes the tag and creates the release with the zip and the CHANGELOG
       section as notes. Order matters: commit, push, CI, tag, release. Without --yes it only prints the plan.
+      If the tag is already on the remote (on this commit) but the release was never created, it creates only the
+      release; if the release exists without the zip or the .sha256, it attaches only the missing file.
 
 tools/mod.json:
   name        the mod's name (zip name, tag message, release title)
@@ -116,6 +119,8 @@ def prepare(arg):
         new = arg
     else:
         sys.exit("give patch, minor, major or X.Y.Z")
+    if tuple(int(x) for x in new.split(".")) <= (major, minor, patch):
+        sys.exit(f"{new} is not higher than the current version {old}")
     if f"v{new}" in remote_tags():
         sys.exit(f"tag v{new} already exists on the remote")
 
@@ -123,6 +128,26 @@ def prepare(arg):
     if not split_changelog(text)[1]:
         sys.exit("CHANGELOG.md has no '## Unreleased' section with entries: nothing to release")
     today = datetime.date.today().isoformat()
+
+    touched = ["CHANGELOG.md", version_file()] + [r["file"] for r in CFG.get("replace", [])]
+    backup = {f: open(f, encoding="utf-8").read() for f in dict.fromkeys(touched)}
+    try:
+        edit_files(new, old, text, today)
+        print(f"{old} -> {new} ({today})")
+        print(run("git", "diff", "--stat"))
+        out = subprocess.run([sys.executable, "tools/validate.py"], capture_output=True, text=True)
+        print(out.stdout.strip() or out.stderr.strip())
+        if out.returncode:
+            raise SystemExit("validate.py failed")
+    except BaseException as e:
+        for f, content in backup.items():
+            open(f, "w", encoding="utf-8").write(content)
+        sys.exit(f"prepare failed, edits undone: {e}" if str(e) else "prepare failed, edits undone")
+    print(f"\nNext: build and package from this tree, play it, review `git diff`, get the owner's OK, then commit as "
+          f"'Release {new}' and run: python3 tools/release.py publish --yes")
+
+
+def edit_files(new, old, text, today):
     open("CHANGELOG.md", "w", encoding="utf-8").write(
         re.sub(r"^## Unreleased[^\n]*$", f"## {new} ({today})", text, count=1, flags=re.M))
 
@@ -141,15 +166,6 @@ def prepare(arg):
         if not n:
             sys.exit(f"mod.json: no match for {rule['regex']!r} in {rule['file']}")
         open(rule["file"], "w", encoding="utf-8").write(body2)
-
-    print(f"{old} -> {new} ({today})")
-    print(run("git", "diff", "--stat"))
-    out = subprocess.run([sys.executable, "tools/validate.py"], capture_output=True, text=True)
-    print(out.stdout.strip() or out.stderr.strip())
-    if out.returncode:
-        sys.exit("validate.py failed: fix before committing")
-    print(f"\nNext: build and package from this tree, play it, review `git diff`, get the owner's OK, then commit as "
-          f"'Release {new}' and run: python3 tools/release.py publish --yes")
 
 
 def wait_ci(sha):
@@ -188,7 +204,8 @@ def wait_ci_gitea(sha, timeout=1200):
     sys.exit(f"CI still running after {timeout // 60} min: check by hand, then tag")
 
 
-def gitea_release(tag, zipf, notes):
+def gitea_release(tag, notes):
+    """Creates the release (no files) and returns its id."""
     import os
     import urllib.request
     g = CFG["gitea"]
@@ -197,11 +214,51 @@ def gitea_release(tag, zipf, notes):
         f"{g['api']}/repos/{g['repo']}/releases",
         data=json.dumps({"tag_name": tag, "name": f"{NAME} {tag[1:]}", "body": notes}).encode(),
         headers={"Authorization": f"token {token}", "Content-Type": "application/json"})
-    rid = json.load(urllib.request.urlopen(req))["id"]
-    for f in (zipf, zipf + ".sha256"):
+    return json.load(urllib.request.urlopen(req))["id"]
+
+
+def release_state(tag):
+    """(exists, names of the files attached, id). The id is only known on Gitea."""
+    if CFG.get("host", "github") == "github":
+        r = subprocess.run(["gh", "release", "view", tag, "--json", "assets", "--jq", ".assets[].name"],
+                           capture_output=True, text=True)
+        return (r.returncode == 0, set(r.stdout.split()) if r.returncode == 0 else set(), None)
+    import os
+    import urllib.error
+    import urllib.request
+    g = CFG["gitea"]
+    token = os.environ.get("GITEA_TOKEN") or sys.exit("set GITEA_TOKEN")
+    req = urllib.request.Request(f"{g['api']}/repos/{g['repo']}/releases/tags/{tag}", headers={"Authorization": f"token {token}"})
+    try:
+        d = json.load(urllib.request.urlopen(req))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return (False, set(), None)
+        raise
+    return (True, {a["name"] for a in d.get("assets", [])}, d["id"])
+
+
+def upload_files(tag, files, rid):
+    """Attaches files to an existing release."""
+    if CFG.get("host", "github") == "github":
+        run("gh", "release", "upload", tag, *files)
+        return
+    import os
+    g = CFG["gitea"]
+    token = os.environ["GITEA_TOKEN"]
+    for f in files:
         run("curl", "-sS", "--fail", "-K", "-", "-F", f"attachment=@{f}",
             f"{g['api']}/repos/{g['repo']}/releases/{rid}/assets?name={f.split('/')[-1]}",
             stdin=f'header = "Authorization: token {token}"\n')
+
+
+def create_release(tag, zipf, notes):
+    if CFG.get("host", "github") == "github":
+        print(run("gh", "release", "create", tag, zipf, zipf + ".sha256", "--title", f"{NAME} {tag[1:]}", "--notes", notes))
+    else:
+        rid = gitea_release(tag, notes)
+        upload_files(tag, [zipf, zipf + ".sha256"], rid)
+        print(f"release {tag} created")
 
 
 def publish(yes):
@@ -212,37 +269,57 @@ def publish(yes):
         sys.exit("working tree is not clean: commit the release first")
     if run("git", "log", "-1", "--format=%s") != f"Release {version}":
         sys.exit(f"HEAD is not the 'Release {version}' commit")
-    if tag in remote_tags():
-        sys.exit(f"{tag} is already on the remote")
+    tag_pushed = tag in remote_tags()
+    missing, rid = None, None   # files still to attach when the release exists but is incomplete
     zipf = f"dist/{NAME}-{version}.zip"
+    wanted = {zipf.split("/")[-1], zipf.split("/")[-1] + ".sha256"}
+    if tag_pushed:   # a half-done release: the tag is out, the release was never created or lacks files
+        peeled = run("git", "ls-remote", rem, f"refs/tags/{tag}^{{}}") or run("git", "ls-remote", rem, f"refs/tags/{tag}")
+        if peeled.split()[0] != run("git", "rev-parse", "HEAD"):
+            sys.exit(f"{tag} is on the remote but not on this commit: do not move a published tag; fix and release the next patch")
+        exists, have, rid = release_state(tag)
+        if exists and wanted <= have:
+            sys.exit(f"{tag} is already released")
+        if exists:
+            missing = sorted(wanted - have)
+            print(f"{tag} is released but lacks {', '.join(missing)}: attaching only those")
+        else:
+            print(f"{tag} is on the remote without a release: creating only the release")
+    elif run("git", "tag", "-l", tag) and run("git", "rev-parse", f"{tag}^{{commit}}") != run("git", "rev-parse", "HEAD"):
+        sys.exit(f"local tag {tag} points to another commit (an earlier try): delete it with `git tag -d {tag}` and run again")
     if not glob.glob(zipf):
         sys.exit(f"missing {zipf}: build and package first")
     if not glob.glob(zipf + ".sha256"):   # not every package.sh writes it; the format is that of `sha256sum`
         import hashlib
         digest = hashlib.sha256(open(zipf, "rb").read()).hexdigest()
         open(zipf + ".sha256", "w").write(f"{digest}  {zipf.split('/')[-1]}\n")
-    print(f"git push {rem} {BRANCH}\nwait for CI{' (skipped: ci=false)' if CFG.get('ci', True) is False else ''}\ngit tag -a {tag}\ngit push {rem} {tag}\n"
-          f"create release {tag} ({CFG.get('host', 'github')}) with {zipf} and its .sha256, notes from CHANGELOG")
+    if missing:
+        print(f"attach {', '.join(missing)} to release {tag} ({CFG.get('host', 'github')})")
+    elif tag_pushed:
+        print(f"create release {tag} ({CFG.get('host', 'github')}) with {zipf} and its .sha256, notes from CHANGELOG")
+    else:
+        print(f"git push {rem} {BRANCH}\nwait for CI{' (skipped: ci=false)' if CFG.get('ci', True) is False else ''}\ngit tag -a {tag}\ngit push {rem} {tag}\n"
+              f"create release {tag} ({CFG.get('host', 'github')}) with {zipf} and its .sha256, notes from CHANGELOG")
     if not yes:
         print("\n(plan only: add --yes to run it)")
         return
+    if missing:
+        return upload_files(tag, [f"dist/{n}" for n in missing], rid)
     notes = run(sys.executable, "tools/release-notes.py", version)
-    run("git", "push", rem, BRANCH)
-    sha = run("git", "rev-parse", "HEAD")
-    if CFG.get("ci", True) is not False:
-        if CFG.get("host", "github") == "github":
-            wait_ci(sha)
-        elif glob.glob(".gitea/workflows/*.y*ml"):
-            wait_ci_gitea(sha)
-        else:
-            print("no .gitea/workflows: not waiting for CI")
-    run("git", "tag", "-a", tag, "-m", f"{NAME} {version}")
-    run("git", "push", rem, tag)
-    if CFG.get("host", "github") == "github":
-        print(run("gh", "release", "create", tag, zipf, zipf + ".sha256", "--title", f"{NAME} {version}", "--notes", notes))
-    else:
-        gitea_release(tag, zipf, notes)
-        print(f"release {tag} created")
+    if not tag_pushed:
+        run("git", "push", rem, BRANCH)
+        sha = run("git", "rev-parse", "HEAD")
+        if CFG.get("ci", True) is not False:
+            if CFG.get("host", "github") == "github":
+                wait_ci(sha)
+            elif glob.glob(".gitea/workflows/*.y*ml"):
+                wait_ci_gitea(sha)
+            else:
+                print("no .gitea/workflows: not waiting for CI")
+        if not run("git", "tag", "-l", tag):   # a rerun after a failed tag push keeps the local tag
+            run("git", "tag", "-a", tag, "-m", f"{NAME} {version}")
+        run("git", "push", rem, tag)
+    create_release(tag, zipf, notes)
 
 
 if __name__ == "__main__":
