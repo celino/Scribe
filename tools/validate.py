@@ -2,8 +2,12 @@
 """Fails early: tests/FEATURES.md matches the README and the unit tests; .version is valid JSON and complete, README has no leftover placeholders, the CHANGELOG has a section
 for the .version's version (and for the tag, with --tag), and the code agrees with the version.
 
-Usage: python3 tools/validate.py [--tag vX.Y.Z] [--release]
+Usage: python3 tools/validate.py [--tag vX.Y.Z] [--release] [--remote-tag <remote>]
   --release (used on pull requests) and --tag also fail while the README still has the [RELEASE LINK] placeholder.
+  --remote-tag <remote> also fails when .version's version is not tagged on that remote (local use, not CI: on master
+  the release commit is pushed just before its tag).
+  A numbered CHANGELOG section newer than .version, or numbered and marked unreleased, always fails; pending work is
+  written under "## Unreleased" and numbered by tools/release.py.
 """
 import json
 import re
@@ -25,6 +29,23 @@ version = "%d.%d.%d" % (v.get("MAJOR", 0), v.get("MINOR", 0), v.get("PATCH", 0))
 changelog = open("CHANGELOG.md", encoding="utf-8").read()
 if not re.search(rf"^## {re.escape(version)}\b", changelog, re.M):
     problems.append(f"CHANGELOG.md has no section for {version}")
+# a version number is written only by tools/release.py: no section newer than .version, and pending work is "## Unreleased"
+def _tuple(s):
+    return tuple(int(x) for x in s.split("."))
+for heading in re.findall(r"^## (.+)$", changelog, re.M):
+    m = re.match(r"(\d+\.\d+\.\d+)\b(.*)$", heading)
+    if not m:
+        continue
+    if _tuple(m.group(1)) > _tuple(version):
+        problems.append(f"CHANGELOG.md: section {m.group(1)} is newer than .version {version} (numbers are written by tools/release.py)")
+    if "unreleased" in m.group(2).lower():
+        problems.append(f"CHANGELOG.md: '## {heading}' is numbered but unreleased (pending work goes under '## Unreleased')")
+if "--remote-tag" in sys.argv:   # local check before announcing: the version in .version must be tagged on the remote
+    import subprocess
+    remote = sys.argv[sys.argv.index("--remote-tag") + 1]
+    tags = subprocess.run(["git", "ls-remote", "--tags", remote], capture_output=True, text=True).stdout
+    if f"refs/tags/v{version}" not in tags:
+        problems.append(f".version says {version} but tag v{version} is not on {remote}")
 if "Flown in a career save so far" not in changelog:
     problems.append("CHANGELOG.md has no 'Flown in a career save so far' line")
 

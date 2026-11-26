@@ -1,0 +1,10 @@
+{
+  "name": "Scribe",
+  "branch": "master",
+  "remote": "github",
+  "host": "github",
+  "replace": [
+    { "file": "README.md", "regex": "(Scribe-)\\d+\\.\\d+\\.\\d+(\\.zip)" },
+    { "file": "README.md", "regex": "(\\*\\*Status: [^*]*?, )\\d+\\.\\d+\\.\\d+(\\.\\*\\*)" }
+  ]
+}
