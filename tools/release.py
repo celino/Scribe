@@ -10,7 +10,7 @@ Usage (from the repository root):
       Edits the working tree for the release: .version, the CHANGELOG heading and every "replace" entry of mod.json,
       then runs tools/validate.py. Commits nothing. Needs a clean tree on the release branch, in sync with the remote.
   python3 tools/release.py publish [--yes]
-      After the release commit ("Release X.Y.Z") exists and dist/<Name>-X.Y.Z.zip(.sha256) was built from it: pushes the
+      After the release commit ("Release X.Y.Z") exists and dist/<Name>-X.Y.Z.zip was built from it (the .sha256 is written if missing): pushes the
       commit, waits for CI (GitHub), tags, pushes the tag and creates the release with the zip and the CHANGELOG
       section as notes. Order matters: commit, push, CI, tag, release. Without --yes it only prints the plan.
 
@@ -189,9 +189,12 @@ def publish(yes):
     if tag in remote_tags():
         sys.exit(f"{tag} is already on the remote")
     zipf = f"dist/{NAME}-{version}.zip"
-    for f in (zipf, zipf + ".sha256"):
-        if not glob.glob(f):
-            sys.exit(f"missing {f}: build and package first")
+    if not glob.glob(zipf):
+        sys.exit(f"missing {zipf}: build and package first")
+    if not glob.glob(zipf + ".sha256"):   # not every package.sh writes it; the format is that of `sha256sum`
+        import hashlib
+        digest = hashlib.sha256(open(zipf, "rb").read()).hexdigest()
+        open(zipf + ".sha256", "w").write(f"{digest}  {zipf.split('/')[-1]}\n")
     print(f"git push {rem} {BRANCH}\nwait for CI\ngit tag -a {tag}\ngit push {rem} {tag}\n"
           f"create release {tag} ({CFG.get('host', 'github')}) with {zipf} and its .sha256, notes from CHANGELOG")
     if not yes:
