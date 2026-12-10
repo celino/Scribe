@@ -12,7 +12,7 @@
   <img alt="Status: work in progress, played in my own career" src="https://img.shields.io/badge/status-test%20build-c0392b">
 </p>
 
-> **Status: work in progress, 0.1.1.** Scribe only reads game events and writes one node in your save, so it is low
+> **Status: work in progress, 0.1.2.** Scribe only reads game events and writes one node in your save, so it is low
 > risk, but back up your save before trying it. I play it in my own career save (Kerbal Construction Time, ScrapYard
 > and about a hundred other mods) and update my install with every version, so expect changes for a good while. It has
 > also run in scripted rounds in a test install (see Testing). Do not rely on it for a record you cannot lose.
@@ -30,7 +30,7 @@ window** and no settings: it is data for other tools, and plain text you can rea
 
 ## Install
 
-Download `Scribe-0.1.1.zip` from the [latest release](https://github.com/celino/Scribe/releases/latest) and copy its `GameData/Scribe` folder into your KSP
+Download `Scribe-0.1.2.zip` from the [latest release](https://github.com/celino/Scribe/releases/latest) and copy its `GameData/Scribe` folder into your KSP
 `GameData`. It holds two DLLs, `Scribe.dll` and `Scribe.Core.dll`; keep both. That's it.
 
 ## What it does
@@ -91,8 +91,10 @@ vessel finishes building or enters its queue, so Scribe cannot record those mome
 
 ## Known issues
 
-- **Scribe 0.1.1 can make saving slow** after many scene changes: the save grows at each change. If your saves have become
-  slow, delete `GameData/Scribe` until a fixed version is out. The ledger stays in the save: see [Can I remove it?](#faq) in the FAQ.
+- **Scribe 0.1.1 can make saving slow** after many scene changes: the save grows at each change. Fixed in 0.1.2: update
+  both DLLs, and the repeated lines a 0.1.1 save already has are removed when it loads, so the next save should be small
+  again. This was checked in a test install, not yet over a long session of a real career, so keep a backup of the save
+  before the first load. To remove the ledger instead, see [Can I remove it?](#faq) in the FAQ.
 - Not tested: sandbox or science-only saves and a large long-running career. (The 5,000-entry limit was exercised in a
   real game with 12,000 scripted events, in a test save.)
 - `Missing` kerbals and contracts other than "completed" (failed, cancelled) are covered by scripted in-game rounds, but not yet seen in a real career save. Hired kerbals and completed contracts were seen in a real career save.
