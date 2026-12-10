@@ -313,14 +313,21 @@ def secret_scan():
         sys.exit(f"secret scan could not run (exit {r.returncode}), nothing was pushed:\n{out}")
 
 
+def is_release_subject(subject, version):
+    """True for the Release commit's subject. GitHub's squash merge keeps the PR title and adds " (#N)", so the subject is
+    "Release X.Y.Z" followed by the end, ":" or " ", never by a digit or a dot ("Release 0.1.20" is another version)."""
+    return re.match(rf"Release {re.escape(version)}(?![\w.])", subject) is not None
+
+
 def publish(yes):
     version = read_version()
     tag = f"v{version}"
     rem = remote()
     if run("git", "status", "--porcelain"):
         sys.exit("working tree is not clean: commit the release first")
-    if run("git", "log", "-1", "--format=%s") != f"Release {version}":
-        sys.exit(f"HEAD is not the 'Release {version}' commit")
+    if not is_release_subject(run("git", "log", "-1", "--format=%s"), version):
+        sys.exit(f"HEAD is not the 'Release {version}' commit (its subject must start with 'Release {version}'; "
+                 "a squash merge may add a title and (#N) after it)")
     tag_pushed = tag in remote_tags()
     missing, rid = None, None   # files still to attach when the release exists but is incomplete
     zipf = f"dist/{NAME}-{version}.zip"
