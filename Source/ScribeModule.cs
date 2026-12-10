@@ -119,9 +119,18 @@ namespace Scribe
         IEnumerator SeedBalances()
         {
             yield return null;
+            HealRepeatedScenes();
             if (Funding.Instance != null) Ledger.SeedBalance(Funds, Funding.Instance.Funds);
             if (ResearchAndDevelopment.Instance != null) Ledger.SeedBalance(Science, ResearchAndDevelopment.Instance.Science);
             if (Reputation.Instance != null) Ledger.SeedBalance(Rep, Reputation.Instance.reputation);
+        }
+
+        // A save written by Scribe 0.1.1 has many "scene" lines, which KSP added up into a long list of repeated scenes on load:
+        // shorten it again, so that the next save writes "scene = 5, 7, 6, 8" (the snapshot is set after OnLoad, hence one frame later).
+        void HealRepeatedScenes()
+        {
+            int healed = LedgerStore.DistinctInPlace(targetScenes) + (snapshot != null ? LedgerStore.DistinctInPlace(snapshot.targetScenes) : 0);
+            if (healed > 0) Debug.Log("[Scribe] removed " + healed + " repeated target scenes (left by Scribe 0.1.1)");
         }
 
         // ---- helpers ----
