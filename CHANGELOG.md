@@ -2,6 +2,13 @@
 
 What changed in each version of Scribe. Newest first. Every entry is written down; this file is no exception.
 
+## Unreleased
+
+- **Fix: a vessel lost in a crash is now recorded.** The game reports a vessel that crashes (every part destroyed one by one) with
+  0 parts, and Scribe took that for a docking leftover and wrote nothing; a plane lost at high speed left no `VesselDestroy` entry.
+  Docking is still not a loss (the couple window covers it). New in-game round `crash` and unit test.
+  Checked in a test install of the game with a synthetic vessel, not yet in a real career.
+
 ## 0.1.2 (2026-12-10)
 
 - **Fix: the save no longer grows at each scene change.** Scribe 0.1.1 kept KSP's own `name` and `scene` lines of its SCENARIO

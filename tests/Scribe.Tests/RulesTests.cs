@@ -19,8 +19,8 @@ namespace Scribe.Tests
         {
             // Vessel.Die() fires onVesselWillDestroy and, later, onVesselDestroy for the same vessel
             var f = new DestroyFilter();
-            Assert.True(f.ShouldRecord(A, "Ship", 12, 0f));
-            Assert.False(f.ShouldRecord(A, "Ship", 12, 5f));
+            Assert.True(f.ShouldRecord(A, "Ship", 0f));
+            Assert.False(f.ShouldRecord(A, "Ship", 5f));
         }
 
         [Theory, Trait("Feature", "F16")]
@@ -29,22 +29,17 @@ namespace Scribe.Tests
         [InlineData("SpaceObject")]
         public void F16_debris_flags_and_asteroids_are_noise(string type)
         {
-            Assert.False(new DestroyFilter().ShouldRecord(A, type, 3, 0f));
+            Assert.False(new DestroyFilter().ShouldRecord(A, type, 0f));
         }
 
-        [Fact, Trait("Feature", "F16")]
-        public void F16_a_vessel_with_no_parts_is_not_a_loss()
+        [Fact, Trait("Feature", "F25")]
+        public void F25_a_vessel_lost_part_by_part_is_a_loss()
         {
-            Assert.False(new DestroyFilter().ShouldRecord(A, "Ship", 0, 0f));
-        }
-
-        [Fact, Trait("Feature", "F16")]
-        public void F16_noise_does_not_use_up_the_vessel_id()
-        {
-            // a vessel seen with no parts first, then with parts, is still a loss
+            // a crash: the game reports the vessel with no part left (seen in the round `crash`), so the filter has no part count
+            // to go by: the first event is recorded and the second (scene unload) is the same vessel
             var f = new DestroyFilter();
-            Assert.False(f.ShouldRecord(A, "Ship", 0, 0f));
-            Assert.True(f.ShouldRecord(A, "Ship", 4, 0.1f));
+            Assert.True(f.ShouldRecord(A, "Plane", 0f));
+            Assert.False(f.ShouldRecord(A, "Plane", 0.1f));
         }
 
         // ---- F09 docking is not a loss ----
@@ -55,8 +50,8 @@ namespace Scribe.Tests
             var f = new DestroyFilter();
             f.NoteCoupled(A, 10f);
             f.NoteCoupled(B, 10f);
-            Assert.False(f.ShouldRecord(A, "Ship", 5, 11f));
-            Assert.False(f.ShouldRecord(B, "Ship", 5, 12.9f));
+            Assert.False(f.ShouldRecord(A, "Ship", 11f));
+            Assert.False(f.ShouldRecord(B, "Ship", 12.9f));
         }
 
         [Fact, Trait("Feature", "F09")]
@@ -64,7 +59,7 @@ namespace Scribe.Tests
         {
             var f = new DestroyFilter();
             f.NoteCoupled(A, 10f);
-            Assert.True(f.ShouldRecord(A, "Ship", 5, 10f + DestroyFilter.CoupleWindow));
+            Assert.True(f.ShouldRecord(A, "Ship", 10f + DestroyFilter.CoupleWindow));
         }
 
         // ---- F17 facility upgrade: one entry per upgrade ----

@@ -3,7 +3,7 @@
   "scenarios": {
     "minimal": {
       "purpose": "Scribe alone with the stock game: transactions, revert, flight, docking, benchmark, menu, noscribe",
-      "rounds": ["tx", "revert", "flight", "dock", "bench", "menu", "noscribe"],
+      "rounds": ["tx", "revert", "flight", "dock", "crash", "bench", "menu", "noscribe"],
       "save": "save",
       "mods": [
         {"id": "ModuleManager", "version": "4.2.3"}

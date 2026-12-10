@@ -223,7 +223,7 @@ namespace Scribe
         void OnVesselDestroy(Vessel v)
         {
             if (v == null) return;
-            if (!destroyFilter.ShouldRecord(v.id, v.vesselType.ToString(), v.parts != null ? v.parts.Count : 0, Time.realtimeSinceStartup)) return;
+            if (!destroyFilter.ShouldRecord(v.id, v.vesselType.ToString(), Time.realtimeSinceStartup)) return;
             Event("destroyed", "VesselDestroy", v.vesselName, v.mainBody != null ? v.mainBody.bodyName : "", "");
         }
 

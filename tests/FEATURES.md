@@ -34,3 +34,4 @@ without KSP, **L4** = scripted rounds in a real game (local machine only, never 
 | F22 | A contract entry has the contract GUID and the agency; a kerbal entry has the role | contract GUID | L2 | automated | `F22_` |
 | F23 | Funds, science and reputation changes carry the active vessel and body only when the reason belongs to a vessel | only when the reason belongs to a vessel | L3 | automated | `F23_` |
 | F24 | Saving and loading again and again never grows the Scribe node; KSP's own `name` and `scene` lines are not kept, and repeated scenes left by an older Scribe are removed on load | Does not grow the save | L2 | automated | `F24_` |
+| F25 | A vessel that is lost part by part (a crash) is recorded as destroyed, once; docking still is not a loss | crash | L3 + L4 | ingame | `F25_`, scenario `crash` |

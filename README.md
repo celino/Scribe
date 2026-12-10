@@ -81,7 +81,7 @@ where it stopped.
 **Does it work with docking?**
 Yes. When the game merges two docked vessels it destroys one of them, and Scribe ignores that. Tested by undocking a
 space station module and letting the game dock it again: the game fired the destroy event for the merged 24-part vessel
-and the ledger stayed empty. A vessel that is really lost is still recorded.
+and the ledger stayed empty. A vessel that is really lost is still recorded, a crash that destroys every part included.
 
 **And Kerbal Construction Time?**
 Optional. KCT queues a researched tech and unlocks it later without telling the game, so with KCT Scribe writes two
