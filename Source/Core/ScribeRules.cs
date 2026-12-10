@@ -174,8 +174,11 @@ namespace Scribe
             int cap;
             if (int.TryParse(node.GetValue("cap"), NumberStyles.Integer, CultureInfo.InvariantCulture, out cap) && cap > 0)
                 ledger.Cap = cap;
+            // "name" and "scene" are KSP's own keys of every SCENARIO node: KSP writes them again on each save. Kept as unknown,
+            // they were written a second time, and KSP adds up every "scene" line on load: the line doubled on each scene
+            // change (1.5 MB after an evening) and the save, which builds it with string concatenation, took minutes.
             foreach (var v in node.Values)
-                if (v.Key != "cap" && v.Key != "schema") ledger.UnknownValues.Add(v);
+                if (v.Key != "cap" && v.Key != "schema" && !IsKspScenarioKey(v.Key)) ledger.UnknownValues.Add(v);
             foreach (var n in node.Nodes)
             {
                 if (n.Key == ScribeInfo.EntryName) ledger.Entries.Add(Ledger.FromPairs(n.Value.Values));
@@ -191,6 +194,20 @@ namespace Scribe
                         ledger.SetBalance(v.Key, d);
                 }
             return ledger;
+        }
+
+        /// <summary>Keys KSP itself writes in every SCENARIO node; the module must not keep or write them.</summary>
+        public static bool IsKspScenarioKey(string key)
+        {
+            return key == "name" || key == "scene";
+        }
+
+        /// <summary>Removes repeated items, keeping the first of each, in place. Returns how many were removed.</summary>
+        public static int DistinctInPlace<T>(List<T> list)
+        {
+            if (list == null) return 0;
+            var seen = new HashSet<T>();
+            return list.RemoveAll(x => !seen.Add(x));
         }
 
         public static void Save(Ledger ledger, SaveNode node)

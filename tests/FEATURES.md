@@ -33,3 +33,4 @@ without KSP, **L4** = scripted rounds in a real game (local machine only, never 
 | F21 | The save carries a format version (`schema`); a save from 0.1.0 without it loads in full, and fields written by a newer version are kept | Format version | L2 | automated | `F21_` |
 | F22 | A contract entry has the contract GUID and the agency; a kerbal entry has the role | contract GUID | L2 | automated | `F22_` |
 | F23 | Funds, science and reputation changes carry the active vessel and body only when the reason belongs to a vessel | only when the reason belongs to a vessel | L3 | automated | `F23_` |
+| F24 | Saving and loading again and again never grows the Scribe node; KSP's own `name` and `scene` lines are not kept, and repeated scenes left by an older Scribe are removed on load | Does not grow the save | L2 | automated | `F24_` |

@@ -46,6 +46,8 @@ Download `Scribe-0.1.1.zip` from the [latest release](https://github.com/celino/
   instant, reason and sign, with the summed change and a `count` (credits and debits stay separate).
 - **Format version.** The save node carries a `schema` number (1 today). A save from 0.1.0 has none and reads as version 1;
   fields written by a newer Scribe are kept, not dropped, if you go back to an older one.
+- **Does not grow the save.** Saving and loading again and again leaves the Scribe node the same size. (Scribe 0.1.1 wrote
+  KSP's own `scene` line back and it doubled at each scene change; now it does not, and it removes the repeats it finds on load.)
 - **Adds itself.** Put it in a save that never had it: Scribe adds its scenario when you reach the Space Center.
 
 | It records | With |
