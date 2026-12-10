@@ -2,7 +2,7 @@
 
 What changed in each version of Scribe. Newest first. Every entry is written down; this file is no exception.
 
-## Unreleased
+## 0.1.2 (2026-12-10)
 
 - **Fix: the save no longer grows at each scene change.** Scribe 0.1.1 kept KSP's own `name` and `scene` lines of its SCENARIO
   node and wrote them back. KSP adds up every `scene` line on load, so the line doubled at each scene change (1.5 MB after an
