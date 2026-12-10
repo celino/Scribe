@@ -92,8 +92,9 @@ vessel finishes building or enters its queue, so Scribe cannot record those mome
 ## Known issues
 
 - **Scribe 0.1.1 can make saving slow** after many scene changes: the save grows at each change. Fixed in 0.1.2: update
-  both DLLs, and the repeated lines a 0.1.1 save already has are removed when it loads (the next save is small again). Keep a
-  backup of the save before the first load. To remove the ledger instead, see [Can I remove it?](#faq) in the FAQ.
+  both DLLs, and the repeated lines a 0.1.1 save already has are removed when it loads, so the next save should be small
+  again. This was checked in a test install, not yet over a long session of a real career, so keep a backup of the save
+  before the first load. To remove the ledger instead, see [Can I remove it?](#faq) in the FAQ.
 - Not tested: sandbox or science-only saves and a large long-running career. (The 5,000-entry limit was exercised in a
   real game with 12,000 scripted events, in a test save.)
 - `Missing` kerbals and contracts other than "completed" (failed, cancelled) are covered by scripted in-game rounds, but not yet seen in a real career save. Hired kerbals and completed contracts were seen in a real career save.
