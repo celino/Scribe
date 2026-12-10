@@ -113,7 +113,7 @@ public class RoundCenter : MonoBehaviour
         #if KCT
         if (mode == "kct") { StartCoroutine(KctTest.Run()); return; }
 #endif
-        if (mode == "dock") { StartCoroutine(DockCenter()); return; }
+        if (mode == "dock" || mode == "crash") { StartCoroutine(DockCenter()); return; }
         if (mode == "menu") { StartCoroutine(Menu()); return; }
         if (mode == "bench") { StartCoroutine(Bench()); return; }
         if (mode == "flight") { StartCoroutine(FlightCenter(stage)); return; }
@@ -159,7 +159,7 @@ public class RoundCenter : MonoBehaviour
     IEnumerator DockCenter()
     {
         yield return Wait(15f);
-        Rc.Snap("dock start");
+        Rc.Snap(Rc.Load().GetValue("mode") + " start");
         Launch();
     }
 
@@ -354,6 +354,7 @@ public class RoundFlight : MonoBehaviour
         if (cfg == null) return;
         string m = cfg.GetValue("mode") ?? "";
         if (m == "dock") { StartCoroutine(Dock()); return; }
+        if (m == "crash") { StartCoroutine(Crash()); return; }
         if (m != "flight") return;
         flights++;
         StartCoroutine(Go(flights));
@@ -399,6 +400,36 @@ public class RoundFlight : MonoBehaviour
         Rc.Dump();
         Rc.Assert("F09", spawned && coupleEvents >= 1 && destroyEvents >= 1, $"two vessels were coupled for real: partner {spawned}, couple events {coupleEvents}, destroy events {destroyEvents}");
         Rc.Assert("F09", after == before, $"no 'destroyed' entry for the merged vessel: {before} before, {after} after");
+        Rc.Log("done");
+        yield return new WaitForSecondsRealtime(2f);
+        Application.Quit();
+    }
+
+    // crash (F25): a vessel that is lost part by part, as in a crash at speed, is still a loss. Every part is exploded one at
+    // a time; the game ends the vessel when the last one is gone, and Scribe must write one "destroyed" entry for it.
+    IEnumerator Crash()
+    {
+        yield return new WaitForSecondsRealtime(15f);
+        Vessel a = FlightGlobals.ActiveVessel;
+        Rc.Log($"crash: active '{(a == null ? "none" : a.vesselName)}' type {(a == null ? "-" : a.vesselType.ToString())} parts {(a == null ? 0 : a.parts.Count)} entries {Rc.Count()}");
+        if (a == null || ScribeModule.Instance == null) { Rc.Log("nothing to do; done"); Application.Quit(); yield break; }
+        string name = a.vesselName;
+        int willDestroy = 0, destroy = 0, partsAtLastEvent = -1;
+        GameEvents.onVesselWillDestroy.Add(x => { willDestroy++; partsAtLastEvent = x.parts.Count; Rc.Log($"EVENT onVesselWillDestroy '{x.vesselName}' type {x.vesselType} parts {x.parts.Count} state {x.state}"); });
+        GameEvents.onVesselDestroy.Add(x => { destroy++; partsAtLastEvent = x.parts.Count; Rc.Log($"EVENT onVesselDestroy '{x.vesselName}' type {x.vesselType} parts {x.parts.Count} state {x.state}"); });
+        string name0 = name;
+        int before = ScribeModule.Instance.Ledger.Entries.Count(e => e.Type == "destroyed" && e.Vessel == name0);
+        foreach (Part p in a.parts.ToArray())
+        {
+            if (p != null) p.explode();
+            yield return new WaitForSecondsRealtime(0.2f);
+        }
+        yield return new WaitForSecondsRealtime(6f);
+        int after = ScribeModule.Instance.Ledger.Entries.Count(e => e.Type == "destroyed" && e.Vessel == name) - before;
+        Rc.Log($"after the crash: {Vessels()}; destroy events {willDestroy}+{destroy}, parts at the last event {partsAtLastEvent}");
+        Rc.Dump();
+        Rc.Assert("F25", willDestroy + destroy >= 1, $"the game ended the vessel: will-destroy {willDestroy}, destroy {destroy}");
+        Rc.Assert("F25", after == 1, $"one 'destroyed' entry for '{name}' (parts at the last game event: {partsAtLastEvent}): {after}");
         Rc.Log("done");
         yield return new WaitForSecondsRealtime(2f);
         Application.Quit();

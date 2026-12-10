@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs one scripted round in a throw-away KSP install made by tools/ksp-dev-create.sh and prints PASS/FAIL.
 #
-#   tools/run-ingame.sh --install <dir> --round tx|revert|flight|bench|dock|kct [--out <dir>] [--no-seed] [--build-plugin]
+#   tools/run-ingame.sh --install <dir> --round tx|revert|flight|bench|dock|crash|kct [--out <dir>] [--no-seed] [--build-plugin]
 #
 # The round's driver (tests/ingame/driver) is built, copied into <dir>/GameData/zzScribeRound, and the game is
 # started with the synthetic save (saves/scribe-test). The driver prints "ASSERT Fnn PASS|FAIL" lines and quits;
@@ -37,6 +37,7 @@ case "$round" in
 	menu) expect=F12; seed=0 ;;
 	noscribe) expect=F14; seed=0 ;;
 	dock) expect=F09 ;;
+	crash) expect=F25 ;;
 	kct) expect=F11 ;;
 	*) echo "unknown round: $round" >&2; exit 2 ;;
 esac

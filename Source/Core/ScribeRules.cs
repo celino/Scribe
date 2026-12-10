@@ -34,12 +34,13 @@ namespace Scribe
         /// True the first time a real loss is seen. <paramref name="vesselType"/> is the name of KSP's VesselType.
         /// Vessel.Die() fires onVesselWillDestroy before it sets the state to DEAD and onVesselDestroy comes later
         /// (often at scene unload); both are hooked, and the id keeps one entry per vessel.
+        /// The part count is not a criterion: a vessel that crashes loses every part and the game reports it with 0 parts
+        /// (round <c>crash</c>, F25), while a docked pair keeps its parts and is told apart by the couple window.
         /// </summary>
-        public bool ShouldRecord(Guid vesselId, string vesselType, int partCount, float now)
+        public bool ShouldRecord(Guid vesselId, string vesselType, float now)
         {
             if (JustCoupled(vesselId, now)) return false;
             if (!ScribeRules.IsRecordableVessel(vesselType)) return false;
-            if (partCount <= 0) return false;   // nothing left: merged by docking
             return seen.Add(vesselId);
         }
     }

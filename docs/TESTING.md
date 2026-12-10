@@ -45,6 +45,7 @@ exception that names Scribe.
 | `revert` | F07: a quickload takes the ledger back with the save | minimal |
 | `flight` | F08, F10: launch, destruction, recovery, kerbal death, contract | minimal |
 | `dock` | F09: two real vessels coupled, no false `destroyed` entry | minimal |
+| `crash` | F25: every part of a vessel exploded one by one, one `destroyed` entry | minimal |
 | `bench` | F13, F03: cost per event, the 5,000-entry cap | minimal |
 | `menu` | F12: the module adds itself to a save that never had it | minimal |
 | `noscribe` | F14: the game loads without the mod and the ledger stays in the save | minimal |
