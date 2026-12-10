@@ -6,10 +6,12 @@ What changed in each version of Scribe. Newest first. Every entry is written dow
 
 - **Fix: the save no longer grows at each scene change.** Scribe 0.1.1 kept KSP's own `name` and `scene` lines of its SCENARIO
   node and wrote them back. KSP adds up every `scene` line on load, so the line doubled at each scene change (1.5 MB after an
-  evening) and KSP, which builds it by string concatenation, took minutes to save (220 s in a test). Scribe now ignores
+  evening of play) and KSP, which builds it by string concatenation, took minutes to save (220 s in a test). Scribe now ignores
   those two keys and removes the repeated scenes a 0.1.1 save already has when it loads. The ledger itself is untouched.
-- Tests: a save/load round trip repeated 12 times with a model of what KSP does (F24); the 0.1.1 defect passed 138 tests
-  because no test saved a node that already held KSP's keys.
+  Checked with a model of KSP's behavior in unit tests and in a test install of the game, not yet over a long session of a
+  real career.
+- Tests: a save/load round trip repeated 12 times with a model of what KSP does (F24). The 0.1.1 tests never saved a node that
+  already held KSP's own keys; this one does.
 
 ## 0.1.1 (2026-11-24)
 
