@@ -61,6 +61,7 @@ dotnet_build() {   # dotnet_build <csproj> <output dir> [extra dotnet args]
 if [ "$build_plugin" = 1 ]; then
 	dotnet_build "$here/Source/Scribe.csproj" "$out/plugin" -warnaserror >"$out/build-plugin.txt" 2>&1 \
 		|| { echo "plugin build failed, see $out/build-plugin.txt" >&2; exit 1; }
+	mkdir -p "$install/GameData/Scribe/Plugins"   # the DLLs are not in git, so a fresh checkout has no Plugins folder
 	cp "$out/plugin/Scribe.dll" "$out/plugin/Scribe.Core.dll" "$install/GameData/Scribe/Plugins/"
 fi
 

@@ -50,13 +50,21 @@ PY
 )
 
 # 2. game files (everything except GameData, saves, logs and the personal CKAN folder)
-link() { if [ "$mode" = link ] && cp -al "$1" "$2" 2>/dev/null; then :; else cp -a "$1" "$2"; fi; }
+# Hard links need the same filesystem as the game. A failed "cp -al" can leave a half-made tree behind, and "cp -a" into it
+# would nest the copy inside itself (KSP_Data/Managed/Managed, Managed left empty); so the partial copy is removed first.
+link() {
+	if [ "$mode" = link ] && cp -al "$1" "$2" 2>/dev/null; then return 0; fi
+	rm -rf "${2:?}"
+	cp -a "$1" "$2"
+}
 mkdir -p "$dest/GameData" "$dest/saves"
 for f in "$ksp"/*; do
 	n=$(basename "$f")
 	case "$n" in GameData|saves|Screenshots|thumbs|@thumbs|CKAN|Logs|PluginData|KSP.log|*.log|*.bak*|Ships|Missions|KCTVesselSave|PartDatabase.cfg|settings.cfg|Plugins) continue ;; esac
 	link "$f" "$dest/$n"
 done
+# the plugin build needs the game's own assemblies: fail here, not later as 56 compiler errors
+[ -f "$dest/KSP_Data/Managed/Assembly-CSharp.dll" ] || { echo "$dest has no KSP_Data/Managed/Assembly-CSharp.dll: the game files were not linked or copied (different disk? try --copy)" >&2; exit 1; }
 for n in Squad SquadExpansion; do [ -d "$ksp/GameData/$n" ] && link "$ksp/GameData/$n" "$dest/GameData/$n"; done
 mkdir -p "$dest/Plugins" "$dest/Ships/VAB" "$dest/Ships/SPH" "$dest/Ships/@thumbs"
 [ -d "$ksp/Missions" ] && link "$ksp/Missions" "$dest/Missions"
